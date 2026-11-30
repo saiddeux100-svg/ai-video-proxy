@@ -6,19 +6,28 @@ const app = express();
 const upload = multer({ storage: multer.memoryStorage() });
 const PORT = process.env.PORT || 3000;
 
-const HF_PROVIDER = process.env.HF_PROVIDER || "fal-ai";
-const HF_MODEL = process.env.HF_MODEL || "fal-ai/wan/v2.1/1.3b/image-to-video";
+const DEFAULT_PROVIDER = process.env.HF_PROVIDER || "fal-ai";
+const DEFAULT_MODEL = process.env.HF_MODEL || "Wan-AI/Wan2.1-I2V-14B-480P-Diffusers";
 const VIDEO_API_URL = process.env.VIDEO_API_URL || "";
 
 app.use(cors());
 app.use(express.json());
 
+function normalizeModelId(provider, rawModel) {
+  const cleanModel = (rawModel || "").trim();
+  if (provider === "fal-ai" && cleanModel.startsWith("fal-ai/")) {
+    return cleanModel.replace(/^fal-ai\//, "");
+  }
+  return cleanModel;
+}
+
 app.get("/", (req, res) => {
+  const normalizedModel = normalizeModelId(DEFAULT_PROVIDER, DEFAULT_MODEL);
   res.json({
     ok: true,
     service: "ai-video-proxy",
-    provider: HF_PROVIDER,
-    model: HF_MODEL,
+    provider: DEFAULT_PROVIDER,
+    model: normalizedModel,
     customEndpoint: Boolean(VIDEO_API_URL)
   });
 });
@@ -35,6 +44,8 @@ app.post("/api/generate-video", upload.single("image"), async (req, res) => {
       return res.status(400).json({ error: "لم يتم استلام ملف الصورة" });
     }
 
+    const provider = (req.body.provider || DEFAULT_PROVIDER).trim();
+    const model = normalizeModelId(provider, req.body.model || DEFAULT_MODEL);
     const aspectRatio = req.body.aspectRatio || "1:1";
     const prompt = (req.body.prompt || "Smooth walking motion of the sneaker with natural lighting").trim();
     const mime = req.file.mimetype || "image/jpeg";
@@ -42,7 +53,7 @@ app.post("/api/generate-video", upload.single("image"), async (req, res) => {
     const dataUri = `data:${mime};base64,${base64Image}`;
 
     const targetUrl =
-      VIDEO_API_URL || `https://router.huggingface.co/${HF_PROVIDER}/models/${HF_MODEL}`;
+      VIDEO_API_URL || `https://router.huggingface.co/${provider}/models/${model}`;
 
     const bodyPayload = {
       image_url: dataUri,
@@ -62,7 +73,7 @@ app.post("/api/generate-video", upload.single("image"), async (req, res) => {
     if (!response.ok) {
       const errText = await response.text();
       return res.status(response.status).json({
-        error: `فشل الطلب (${response.status}): ${errText}`
+        error: `فشل الطلب (${response.status}): ${errText} [url: ${targetUrl}]`
       });
     }
 
