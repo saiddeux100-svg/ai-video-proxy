@@ -6,8 +6,8 @@ const app = express();
 const upload = multer({ storage: multer.memoryStorage() });
 const PORT = process.env.PORT || 3000;
 
-const HF_PROVIDER = process.env.HF_PROVIDER || "hf-inference";
-const HF_MODEL = process.env.HF_MODEL || "Lightricks/LTX-Video";
+const HF_PROVIDER = process.env.HF_PROVIDER || "fal-ai";
+const HF_MODEL = process.env.HF_MODEL || "fal-ai/wan/v2.1/1.3b/image-to-video";
 const VIDEO_API_URL = process.env.VIDEO_API_URL || "";
 
 app.use(cors());
@@ -44,19 +44,11 @@ app.post("/api/generate-video", upload.single("image"), async (req, res) => {
     const targetUrl =
       VIDEO_API_URL || `https://router.huggingface.co/${HF_PROVIDER}/models/${HF_MODEL}`;
 
-    const payload = VIDEO_API_URL
-      ? {
-          image_url: dataUri,
-          image_base64: base64Image,
-          prompt: `${prompt}, aspect ratio ${aspectRatio}`,
-          aspect_ratio: aspectRatio
-        }
-      : {
-          inputs: base64Image,
-          parameters: {
-            prompt: `${prompt}, aspect ratio ${aspectRatio}`
-          }
-        };
+    const bodyPayload = {
+      image_url: dataUri,
+      prompt: `${prompt}, aspect ratio ${aspectRatio}`,
+      aspect_ratio: aspectRatio
+    };
 
     const response = await fetch(targetUrl, {
       method: "POST",
@@ -64,7 +56,7 @@ app.post("/api/generate-video", upload.single("image"), async (req, res) => {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json"
       },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(bodyPayload)
     });
 
     if (!response.ok) {
