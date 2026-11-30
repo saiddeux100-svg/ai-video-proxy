@@ -106,4 +106,3 @@ app.post("/api/generate-video", upload.single("image"), async (req, res) => {
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
-Update server.js
