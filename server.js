@@ -6,14 +6,13 @@ const app = express();
 const upload = multer({ storage: multer.memoryStorage() });
 const PORT = process.env.PORT || 3000;
 
-const HF_PROVIDER = process.env.HF_PROVIDER || "fal-ai";
-const HF_MODEL = process.env.HF_MODEL || "Wan-AI/Wan2.1-I2V-14B-480P";
+const HF_MODEL = process.env.HF_MODEL || "Lightricks/LTX-Video";
 
 app.use(cors());
 app.use(express.json());
 
 app.get("/", (req, res) => {
-  res.json({ ok: true, service: "ai-video-proxy", provider: HF_PROVIDER, model: HF_MODEL });
+  res.json({ ok: true, service: "ai-video-proxy", model: HF_MODEL });
 });
 
 app.post("/api/generate-video", upload.single("image"), async (req, res) => {
@@ -29,24 +28,25 @@ app.post("/api/generate-video", upload.single("image"), async (req, res) => {
     }
 
     const aspectRatio = req.body.aspectRatio || "1:1";
-    const prompt = (req.body.prompt || "Smooth walking motion of the sneaker with natural lighting").trim();
-    const mime = req.file.mimetype || "image/jpeg";
-    const dataUri = `data:${mime};base64,${imageBuffer.toString("base64")}`;
+    const prompt = (req.body.prompt || "Smooth dynamic motion with natural lighting").trim();
+    const base64Image = imageBuffer.toString("base64");
 
-    const endpoint = `https://router.huggingface.co/${HF_PROVIDER}/models/${HF_MODEL}`;
-
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        image_url: dataUri,
-        prompt: `${prompt}, aspect ratio ${aspectRatio}`,
-        aspect_ratio: aspectRatio
-      })
-    });
+    const response = await fetch(
+      `https://router.huggingface.co/hf-inference/models/${HF_MODEL}`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          inputs: base64Image,
+          parameters: {
+            prompt: `${prompt}, aspect ratio ${aspectRatio}`
+          }
+        })
+      }
+    );
 
     if (!response.ok) {
       const errText = await response.text();
